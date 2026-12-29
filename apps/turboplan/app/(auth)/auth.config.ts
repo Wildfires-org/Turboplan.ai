@@ -30,9 +30,12 @@ const LOGGED_OUT_ONLY_ROUTES = ["/login", "/register", "/check-email"];
 // accepted before the invitee has an account.
 const UNGUARDED_ROUTES = ["/api", "/monitoring", "/invite"];
 
-// Files served from `public/` (`/brand/logo.svg`); slugs never contain a dot.
-const isStaticFile = (pathname: string) => {
-  return /\/[^/]+\.[^/]+$/.test(pathname);
+// Folders of `public/`; their files need no session.
+const PUBLIC_FOLDERS = ["/animations", "/brand", "/images"];
+
+// Slugs never contain a dot, so a dotted path is a file, never a page.
+const isFilePath = (pathname: string) => {
+  return pathname.includes(".");
 };
 
 /**
@@ -53,6 +56,9 @@ const redirectToLogin = (nextUrl: URL) => {
 export const authConfig = {
   pages: {
     signIn: "/login",
+    // Without it, opening a sign-in endpoint as a link (GET
+    // /api/auth/callback/magic-link) ends on next-auth's own error page, a 500.
+    error: "/login",
     newUser: "/setup/personal",
   },
   providers: [
@@ -71,12 +77,18 @@ export const authConfig = {
         return Response.redirect(new URL("/", nextUrl as unknown as URL));
       }
 
-      if (
-        isOnAnyRoute(PUBLIC_ROUTES) ||
-        isOnAnyRoute(UNGUARDED_ROUTES) ||
-        isStaticFile(pathname)
-      ) {
+      if (isOnAnyRoute(PUBLIC_ROUTES) || isOnAnyRoute(UNGUARDED_ROUTES)) {
         return true;
+      }
+
+      // Any other file (`/docker-compose.yml`, `/.env`) does not exist. Left to
+      // the router it would match `/[orgSlug]`, whose loading screen streams a
+      // 200 before the layout can 404.
+      if (isFilePath(pathname)) {
+        return (
+          isOnAnyRoute(PUBLIC_FOLDERS) ||
+          new Response("Not found", { status: 404 })
+        );
       }
 
       // The prompt entry page (lib/entry-point/config.ts) greets signed-out

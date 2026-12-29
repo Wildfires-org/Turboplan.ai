@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 
-import { getReleaseInfo } from "@wildfires-org/turboplan-env";
+import { getApiEnv, getReleaseInfo } from "@wildfires-org/turboplan-env";
 import {
   isBillingPackageEnabled,
   isSigningPackageEnabled,
@@ -25,6 +25,7 @@ import {
 import { publicInvitationsRouter } from "@wildfires-org/turboplan-workspace/server";
 
 import { magicLinkAnalyticsMiddleware } from "../middleware/magic-link-analytics.js";
+import { guardPublicAiRoutes } from "../middleware/public-ai.js";
 import { createIpRateLimitMiddleware } from "../utils/ip-rate-limit.js";
 import { tokenRouter } from "./auth/token.js";
 import { publicEnhanceProjectPromptRouter } from "./enhance-project-prompt.js";
@@ -58,7 +59,9 @@ export async function registerPublicRoutes(router: Hono) {
     });
   });
 
-  // Title generation endpoint (no auth required)
+  guardPublicAiRoutes(router, getApiEnv().LANDING_URL);
+
+  // Title generation endpoint (no auth required with a landing page)
   router.route("/", generateTitleRouter);
 
   // Public search endpoint
@@ -74,10 +77,10 @@ export async function registerPublicRoutes(router: Hono) {
   router.route("/api/public/templates", publicTemplatesRouter);
   router.route("/api/public/projects", publicTimelineRouter);
 
-  // Public project prompt validation endpoint (no auth)
+  // Public project prompt validation endpoint (no auth with a landing page)
   router.route("/api/public", publicValidateProjectPromptRouter);
 
-  // Public project prompt enhancement endpoint (no auth)
+  // Public project prompt enhancement endpoint (no auth with a landing page)
   router.route("/api/public", publicEnhanceProjectPromptRouter);
 
   // Landing-page document attachments (no auth, per-IP rate limited)
