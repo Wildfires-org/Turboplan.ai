@@ -1,4 +1,6 @@
 import assert from "node:assert";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 
 import { authConfig, isOnRoute } from "../app/(auth)/auth.config";
@@ -6,6 +8,7 @@ import { authConfig, isOnRoute } from "../app/(auth)/auth.config";
 type AuthorizedParams = Parameters<typeof authConfig.callbacks.authorized>[0];
 
 const APP_ORIGIN = "http://localhost:3000";
+const PUBLIC_DIR = path.join(__dirname, "..", "public");
 
 /** Runs the middleware `authorized` callback for a URL path. */
 const authorize = (pathAndQuery: string, isLoggedIn: boolean) => {
@@ -143,9 +146,37 @@ describe("authConfig.callbacks.authorized", () => {
       assert.strictEqual(authorize("/invite/abc123", false), true);
     });
 
-    it("serves static files from public/", () => {
-      assert.strictEqual(authorize("/brand/logo.svg", false), true);
-      assert.strictEqual(authorize("/images/hero.webp", false), true);
+    it("serves every file in public/", () => {
+      const files = fs
+        .readdirSync(PUBLIC_DIR, { recursive: true, withFileTypes: true })
+        // `_headers` configures the host; it is never served.
+        .filter((entry) => entry.isFile() && entry.name !== "_headers")
+        .map((entry) => {
+          const file = path.join(entry.parentPath, entry.name);
+          return `/${path.relative(PUBLIC_DIR, file)}`;
+        });
+
+      assert.ok(files.length > 0);
+      for (const file of files) {
+        assert.strictEqual(authorize(file, false), true, file);
+      }
+    });
+
+    it("404s files that do not exist, signed in or not", () => {
+      for (const file of [
+        "/docker-compose.yml",
+        "/config.json",
+        "/.env",
+        "/.git/config",
+        "/_next/routes-manifest.json",
+        "/usfs/config.js",
+      ]) {
+        for (const isLoggedIn of [false, true]) {
+          const result = authorize(file, isLoggedIn);
+          assert.ok(result instanceof Response, file);
+          assert.strictEqual(result.status, 404, file);
+        }
+      }
     });
 
     it("guards org slugs that start with an unguarded route name", () => {

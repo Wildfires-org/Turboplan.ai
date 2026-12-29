@@ -585,6 +585,12 @@ never spend production's budget: `scripts/deploy-api.sh` swaps the committed
 local id `1010` for `1011` (production), `1012` (staging) or `1013` (all
 previews). The MCP server uses `1001`-`1003`.
 
+The anonymous AI endpoints (`/generate-titles`, `/api/public/validate-prompt`,
+`/api/public/enhance-prompt`) exist for the landing page's signup form. Without
+a landing page (`LANDING_URL` unset on the API) they need a signed-in user. With
+one, they are open to anyone, limited to 10 requests per minute per IP in each
+Worker isolate, so give the OpenRouter key a credit limit.
+
 ### GitHub Actions secrets
 
 Set under **Settings → Secrets and variables → Actions → Secrets**. The deploy
